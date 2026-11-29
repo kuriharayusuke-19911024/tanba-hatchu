@@ -197,9 +197,21 @@ function recordProdEdit(p,onlyFields){
 }
 
 // 在庫を増減する前に必ずクラウドの最新値を読み直す（古い画面のままの端末が他の人の入力を消さないため）
+// 在庫の読み直し→減算→保存を、必ず1件ずつ順番に行う（出荷チェックを連続で押しても引き算が消えないように。2026-11-29）
+var _wfsQueue=Promise.resolve();
 function withFreshStock(fn){
   clearTimeout(_stSaveT);
-  saveStockToCloud().then(function(){loadStockFromCloud(function(){fn();saveStockToCloud();re();});});
+  _wfsQueue=_wfsQueue.then(function(){
+    return saveStockToCloud().then(function(){
+      return new Promise(function(resolve){
+        loadStockFromCloud(function(){
+          try{fn();}catch(e){console.error("withFreshStock",e);}
+          saveStockToCloud().then(function(){re();resolve();},function(e){console.error(e);re();resolve();});
+        });
+      });
+    });
+  }).catch(function(e){console.error("withFreshStock queue",e);});
+  return _wfsQueue;
 }
 
 // 全発注データをSupabaseから読み込む
