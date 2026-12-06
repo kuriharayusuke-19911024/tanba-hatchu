@@ -722,7 +722,7 @@ function rOrder(){
     h+='<button class="bp" onclick="resetOF()">続けて発注する</button></div>';
     return h;
   }
-  var ps=[];for(var i=0;i<PD.length;i++){if(PD[i].v&&(PD[i].co==="tanno"||PD[i].id==="rice"))ps.push(PD[i]);}
+  var ps=[];for(var i=0;i<PD.length;i++){if(PD[i].v&&PD[i].id!=="seimaihi")ps.push(PD[i]);}
   var h='<div style="font-size:16px;font-weight:700;margin-bottom:4px">🛒 発注フォーム</div>';
   h+='<div style="font-size:13px;color:#6b7280;margin-bottom:14px">注文する商品と数量を入力してください</div>';
   if(A.user.r==="admin"){
@@ -2423,7 +2423,7 @@ function eoSet(pid,d){EO.q[pid]=Math.max(0,(EO.q[pid]||0)+d);re();}
 function rEO(){
   var o=null;for(var i=0;i<OR.length;i++){if(OR[i].id===EO.oid){o=OR[i];break;}}
   if(!o){cm();return "";}
-  var ps=[];for(var i=0;i<PD.length;i++){if(PD[i].v&&(PD[i].co==="tanno"||PD[i].id==="rice"))ps.push(PD[i]);}
+  var ps=[];for(var i=0;i<PD.length;i++){if(PD[i].v&&PD[i].id!=="seimaihi")ps.push(PD[i]);}
   var h='<div class="ov" onclick="cm()"><div class="mb" onclick="event.stopPropagation()" style="max-height:90vh;overflow-y:auto"><div class="mh"></div>';
   h+='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><div style="font-size:15px;font-weight:700">✏️ 発注の数量修正</div><button onclick="cm()" style="background:none;border:none;font-size:22px;color:#6b7280">✕</button></div>';
   h+='<div style="font-size:12px;color:#6b7280;margin-bottom:12px">'+o.s+'　'+o.d+'<br>数量を直して「修正を保存」を押してください（0にすると外れます）</div>';
