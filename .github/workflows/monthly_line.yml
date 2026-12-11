@@ -1,0 +1,38 @@
+name: 毎月1日 朝のLINE送信（今月の在庫の目安）
+
+on:
+  # 毎月1日 7:03 JST（UTCでは前日 22:03）。GitHubの定時は遅れることがあるので、Claudeの定期タスクからも起動する。止めるときは下の2行を「#」でコメントアウト
+  schedule:
+    - cron: '3 22 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'テスト（1=送信せず文面の確認だけ）'
+        required: false
+        default: '1'
+      target_month:
+        description: '対象の月（YYYY-MM。空なら今月）'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: 1日だけ実行（定時起動のとき）
+        id: gate
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "$(TZ=Asia/Tokyo date +%d)" != "01" ]; then echo "skip=1" >> "$GITHUB_OUTPUT"; else echo "skip=0" >> "$GITHUB_OUTPUT"; fi
+      - name: 今月の在庫の目安を送る
+        if: steps.gate.outputs.skip == '0'
+        env:
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.dry_run || '0' }}
+          TARGET_MONTH: ${{ github.event.inputs.target_month }}
+        run: node scripts/monthly_line.js

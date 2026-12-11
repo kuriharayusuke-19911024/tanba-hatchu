@@ -14,6 +14,8 @@ const SUPPLIER_OF={
   s_cheese_g:"gyomu",
   s_mayo:"rakuten", s_crazysalt:"rakuten", s_asazuke:"rakuten",
   s_gyusuji:"otaya",
+  proc_cheese:"shikomi", proc_shrimp:"shikomi", proc_gyu:"shikomi",
+  s_negi:"morishita", s_chestnut:"nakari",
 };
 const SUPPLIERS={
   fukuchiyama:{name:"福知山合同青果（長いも・大根）",how:"アプリの「仕入れ発注」を開いて、内容を確認して「LINEで送信」を押すだけ → "+APP_URL},
@@ -22,9 +24,12 @@ const SUPPLIERS={
   gyomu:{name:"業務スーパー",how:"買い出し"},
   rakuten:{name:"楽天",how:"楽天で注文"},
   otaya:{name:"大田屋（牛すじ）",how:"大田屋に注文"},
+  shikomi:{name:"加工場で仕込み（加工品）",how:"手が空いたら仕込む。月・木の作業指示書の「やった方が良い仕事」にも出ます"},
+  morishita:{name:"森下さん（岩津ねぎ）",how:"森下さんに注文（翌朝6〜7時に加工場へ届く）"},
+  nakari:{name:"ナカリ（渋皮煮）",how:"ナカリ（田辺さん）に注文"},
   other:{name:"発注先が未設定のもの",how:"発注先を決めてください（スクリプト冒頭の SUPPLIER_OF に追加）"},
 };
-const ORDER=["fukuchiyama","bito","nakasho","gyomu","rakuten","otaya","other"];
+const ORDER=["shikomi","fukuchiyama","bito","morishita","nakari","nakasho","gyomu","rakuten","otaya","other"];
 
 // 通知文を作る（新しく黄色になった食材のみ）
 function buildMessage(newAlerts){
