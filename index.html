@@ -1483,7 +1483,57 @@ function buildInvRows(st){
   return rows;
 }
 function calcInvTot(rows){var f8=0,o10=0;for(var i=0;i<rows.length;i++){if(rows[i].tx===0.08)f8+=rows[i].p*rows[i].q;else o10+=rows[i].p*rows[i].q;}return{f8:f8,o10:o10,t8:Math.round(f8*0.08),t10:Math.round(o10*0.10),sb:f8+o10,tt:f8+o10+Math.round(f8*0.08)+Math.round(o10*0.10)};}
+// ============================================================
+// 請求書台帳（丹匠グループ共通。Notionの請求書台帳に1行入り、請求書番号がもらえる）
+// 台帳のURLと合言葉は最初に「台帳に登録」を押したとき1回だけ聞き、この端末に覚える（ページには書かない）
+// ============================================================
+var INV_CUR={};  // 表示中の請求書 { si: {st, total, ico, imn} }
+var LEDGER_CO={tanba:"丹波農商",tanno:"丹農食品"};
+function ledgerKey_(ico,st,imn){return ico+"|"+st+"|"+imn;}
+function ledgerSaved(ico,st,imn,total){
+  var all=JSON.parse(localStorage.getItem("ledgerInvoices")||"{}");var r=all[ledgerKey_(ico,st,imn)];
+  return r&&r.total===total?r:null;  // 金額が変わったら登録し直し
+}
+function ledgerPost(body){
+  var url=localStorage.getItem("ledgerUrl")||"",key=localStorage.getItem("ledgerKey")||"";
+  if(!url){url=(prompt("請求書台帳のURLを入れてください（最初の1回だけ）")||"").trim();if(!url)return Promise.resolve(null);localStorage.setItem("ledgerUrl",url);}
+  if(!key){key=(prompt("請求書台帳の合言葉を入れてください（最初の1回だけ）")||"").trim();if(!key)return Promise.resolve(null);localStorage.setItem("ledgerKey",key);}
+  body.key=key;
+  return fetch(url,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify(body)}).then(function(r){return r.json();}).then(function(j){
+    if(j.error==="unauthorized"){localStorage.removeItem("ledgerKey");throw new Error("合言葉が違います。もう一度押してください");}
+    if(j.error)throw new Error(j.error);
+    return j;
+  });
+}
+function ledgerToday(){var d=new Date();return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2);}
+function ledgerRegFood(si){
+  var c=INV_CUR[si];if(!c){alert("請求書が見つかりません");return;}
+  var today=ledgerToday();
+  var body={action:"register",business:"食品",company:LEDGER_CO[c.ico],to:c.st,total:c.total,period:c.imn,issueDate:today,source:"tanba-hatchu"};
+  ledgerPost(body).then(function(j){
+    if(!j)return null;
+    if(j.needReplace){
+      if(!confirm(c.st+" の"+c.imn.replace("-","年")+"月分（"+LEDGER_CO[c.ico]+"）は、台帳に No."+j.number+"（¥"+fmt(j.total)+"）があります。\n今の内容（¥"+fmt(c.total)+"）で差し替えますか？"))return null;
+      body.replace=true;return ledgerPost(body);
+    }
+    return j;
+  }).then(function(j){
+    if(!j)return;
+    var all=JSON.parse(localStorage.getItem("ledgerInvoices")||"{}");
+    all[ledgerKey_(c.ico,c.st,c.imn)]={number:j.number,issueDate:today,total:c.total};
+    localStorage.setItem("ledgerInvoices",JSON.stringify(all));
+    re();
+    alert("台帳に登録しました。請求書No. "+j.number+(j.status==="要確認"?"\n（同じ月の請求書があるため「要確認」になっています）":""));
+  }).catch(function(e){alert("台帳に登録できませんでした："+e.message);});
+}
+function ledgerPrintFood(si){
+  var c=INV_CUR[si];
+  if(c&&localStorage.getItem("ledgerUrl")&&!ledgerSaved(c.ico,c.st,c.imn,c.total)&&!confirm("まだ請求書台帳に登録していません（番号なし）。このまま印刷しますか？\n※先に「台帳に登録」を押すと番号が入ります"))return;
+  doPrint("inv-"+si);
+}
 function renderInvCard(st,rows,t,tc,co,si){
+  INV_CUR[si]={st:st,total:t.tt,ico:A.ico,imn:A.imn};
+  var reg=ledgerSaved(A.ico,st,A.imn,t.tt);
   var h='<div class="card" id="inv-'+si+'" style="border-top:5px solid '+co.c+';padding:0;overflow:hidden">';
   h+='<div style="padding:20px 20px 0"><div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px;padding-bottom:16px;border-bottom:1px solid #e2e8f0">';
   h+='<div><div style="font-size:11px;color:#6b7280;margin-bottom:2px">'+A.imn.replace("-","年")+'月分</div>';
@@ -1497,7 +1547,8 @@ function renderInvCard(st,rows,t,tc,co,si){
   h+='<div style="font-size:14px;font-weight:700;color:'+co.c+'">'+co.abbr+'</div>';
   h+='<div style="font-size:11px;color:#6b7280;margin-top:4px;line-height:1.9">'+co.zip+'<br>'+co.addr+'<br>TEL：'+co.tel+'<br>FAX：'+co.fax+'<br>担当：'+co.person+'</div>';
   h+='<div style="font-size:10px;color:#6b7280;margin-top:6px;padding:4px 8px;background:#f1f5f9;border-radius:6px;display:inline-block">登録番号：'+co.regno+'</div>';
-  h+='<div style="font-size:11px;color:#6b7280;margin-top:4px">発行日：'+new Date().toLocaleDateString("ja-JP")+'</div></div></div></div>';
+  if(reg)h+='<div style="font-size:11px;color:#6b7280;margin-top:4px">請求書No. '+reg.number+'</div>';
+  h+='<div style="font-size:11px;color:#6b7280;margin-top:4px">発行日：'+(reg?reg.issueDate.replace(/-/g,"/"):new Date().toLocaleDateString("ja-JP"))+'</div></div></div></div>';
   h+='<div style="padding:0 20px"><div class="tw"><table style="min-width:380px"><thead><tr><th style="text-align:left">品目</th><th>税</th><th>発注数</th><th>請求数</th><th>単価</th><th>金額</th></tr></thead><tbody>';
   for(var i=0;i<rows.length;i++){
     var r=rows[i];
@@ -1517,7 +1568,8 @@ function renderInvCard(st,rows,t,tc,co,si){
   h+='<div style="font-weight:700;font-size:13px;margin-bottom:6px">お振込先</div>';
   if(co.bankNote)h+='<div style="font-size:12px;color:#dc2626;margin-bottom:4px">'+co.bankNote+'</div>';
   h+='<div style="font-size:13px;color:#111">'+co.bank+'</div><div style="font-size:13px;color:#111;margin-top:2px">'+co.bankName+'</div></div></div>';
-  h+='<button onclick="doPrint(\'inv-'+si+'\')" style="width:100%;padding:12px;background:'+co.c+';color:#fff;border:none;font-size:14px;font-weight:500;cursor:pointer" class="no-print">🖨 印刷 / PDF保存</button>';
+  h+='<button onclick="ledgerRegFood('+si+')" style="width:100%;padding:10px;background:#fff;color:'+co.c+';border:none;border-top:1px solid #e2e8f0;font-size:13px;font-weight:600;cursor:pointer" class="no-print">'+(reg?'🧾 台帳に登録済み（No. '+reg.number+'）':'🧾 台帳に登録（請求書番号をもらう）')+'</button>';
+  h+='<button onclick="ledgerPrintFood('+si+')" style="width:100%;padding:12px;background:'+co.c+';color:#fff;border:none;font-size:14px;font-weight:500;cursor:pointer" class="no-print">🖨 印刷 / PDF保存</button>';
   h+='</div>';
   return h;
 }
