@@ -346,8 +346,8 @@ var TEMP_COLOR={chilled:"#0ea5e9",frozen:"#6366f1",ambient:"#f59e0b",season:"#10
 // 商品→在庫の対応マップ（1発注単位あたりの使用量）
 var STOCK_MAP={
   rice:     [{sid:"s_rice",     qty:1}],
-  // ポテトサラダ 1発注=3kg（分量表より。ベーコンは廃止）
-  potato:   [{sid:"s_potato",qty:2.4},{sid:"s_cheese_g",qty:60},{sid:"s_egg",qty:3},{sid:"s_mayo",qty:300},
+  // ポテトサラダ 1発注=3kg（分量表より。ベーコンは廃止。ジャガイモは生で3kg使用：2026-12-16 栗原指示）
+  potato:   [{sid:"s_potato",qty:3},{sid:"s_cheese_g",qty:60},{sid:"s_egg",qty:3},{sid:"s_mayo",qty:300},
              {sid:"s_crazysalt",qty:9},{sid:"s_salt",qty:12},{sid:"s_bpepper",qty:2},{sid:"s_ajinomoto",qty:15},
              {sid:"s_sugar",qty:27},{sid:"s_vinegar",qty:27},{sid:"s_vacpack",qty:1}],
   // 長いもわさび漬け 1発注=1500g：長いも1.8kg・浅漬けの素500ml(1.8L本の0.28本)・粉わさび45g
@@ -1337,7 +1337,7 @@ var FC_MAP={
   shrimp:  {sid:"proc_shrimp",mult:600, u:"尾",     n:"むきエビ（加工済）", proc:true},
   cheese:  {sid:"proc_cheese",mult:1,   u:"個",     n:"燻製チーズ（加工済）", proc:true},
   gyu:     {sid:"proc_gyu",   mult:1,   u:"パック", n:"牛すじ煮込み（パック）", proc:true},
-  potato:  {sid:"s_potato",   mult:2.4, u:"kg",     n:"ジャガイモ（ポテサラ用）", proc:false},
+  potato:  {sid:"s_potato",   mult:3, u:"kg",     n:"ジャガイモ（ポテサラ用）", proc:false},
   yam:     {sid:"s_yam",      mult:1.8, u:"kg",     n:"長いも", proc:false},
   mushroom:{sid:"s_mushroom", mult:1,   u:"個",     n:"椎茸", proc:false},
   chestnut:{sid:"s_chestnut", mult:1,   u:"缶",     n:"渋皮煮（缶）", proc:false},
