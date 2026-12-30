@@ -234,6 +234,8 @@ function loadOrders(callback){
           it:row.items||{},
           bx:(function(b){var r={};var ks=Object.keys(b||{});for(var i=0;i<ks.length;i++){if(ks[i].charAt(0)!=="_")r[ks[i]]=b[ks[i]];}return r;})(row.boxes),
           tanto:(row.boxes&&row.boxes._tanto)||"",
+          sg:(row.boxes&&row.boxes._g)||null,
+          sd:(row.boxes&&row.boxes._sd)||"",
           st:row.status,
           sl:row.photos||[],
           stockLog:row.stock_log||[]
@@ -245,7 +247,7 @@ function loadOrders(callback){
 }
 
 // 発注をSupabaseに保存
-function boxesForSave(o){var b={};var bx=o.bx||{};var ks=Object.keys(bx);for(var i=0;i<ks.length;i++)b[ks[i]]=bx[ks[i]];if(o.tanto)b._tanto=o.tanto;return b;}
+function boxesForSave(o){var b={};var bx=o.bx||{};var ks=Object.keys(bx);for(var i=0;i<ks.length;i++)b[ks[i]]=bx[ks[i]];if(o.tanto)b._tanto=o.tanto;if(o.sg)b._g=o.sg;if(o.sd)b._sd=o.sd;return b;}
 function saveOrder(o,callback){
   var row={
     id:o.id,
@@ -915,7 +917,8 @@ function rHist(){
 function rCheck(){
   var pending=[];for(var i=0;i<OR.length;i++){if(OR[i].st==="pending")pending.push(OR[i]);}
   var h='<div style="font-size:16px;font-weight:700;margin-bottom:4px">✅ 出荷チェックリスト</div>';
-  h+='<div style="font-size:13px;color:#6b7280;margin-bottom:14px">チルド・常温と冷凍を別々に「商品確認 → 段ボール選択」→ 両方そろったら出荷完了</div>';
+  h+='<div style="font-size:13px;color:#6b7280;margin-bottom:10px">チルド・常温と冷凍を別々に「商品確認 → 段ボール選択」→ 両方そろったら出荷完了</div>';
+  h+='<button onclick="openSlipCsv()" style="width:100%;padding:11px;margin-bottom:14px;background:#eff6ff;border:1px solid #93c5fd;color:#1e40af;border-radius:8px;font-weight:700">🧾 送り状CSVを作る（e飛伝）</button>';
   if(A.justShipped){
     var jo=null;for(var i=0;i<OR.length;i++){if(OR[i].id===A.justShipped){jo=OR[i];break;}}
     if(jo){
@@ -1069,6 +1072,9 @@ function markShippedDo(oid){
     var pids0=Object.keys(o.it);for(var i=0;i<pids0.length;i++){var pp0=null;for(var j=0;j<PD.length;j++){if(PD[j].id===pids0[i]){pp0=PD[j];break;}}if(pp0&&pp0.riceShip)continue;if(pp0&&pp0.temp==="frozen")has.f=true;else has.c=true;}
     for(var k=0;k<keys.length;k++){if(!has[keys[k]])continue;var bb=A.bct[oid+"_"+keys[k]]||{};var ks=Object.keys(bb);for(var i=0;i<ks.length;i++)bx[ks[i]]=(bx[ks[i]]||0)+(bb[ks[i]]||0);}
     o.st="shipped";o.bx=bx;
+    // 送り状用：冷凍以外(c)・冷凍(f)の箱の内訳と出荷日を残す
+    var sg={};for(var k=0;k<keys.length;k++){if(!has[keys[k]])continue;var b2=A.bct[oid+"_"+keys[k]]||{};var g2={};var k2=Object.keys(b2);for(var i=0;i<k2.length;i++){if(b2[k2[i]]>0)g2[k2[i]]=b2[k2[i]];}sg[keys[k]]=g2;}
+    o.sg=sg;o.sd=today();
   }
   A.justShipped=oid;A.justShippedOrder=o;A.tab="check";re();
   // Supabaseに出荷完了を反映（段ボール在庫はクラウドの最新値を読んでから減算）
@@ -2200,6 +2206,110 @@ function openME(id){ME=null;for(var i=0;i<PD.length;i++){if(PD[i].id===id){ME=JS
 // ============================================================
 // モーダル
 // ============================================================
+// ============================================================
+// 送り状CSV（佐川 e飛伝Ⅲ 取込用）2026-12-31
+// 出荷チェックで選んだ箱（冷凍以外／冷凍）から、店ごと・温度帯ごとに1行ずつ作る。米・男爵など業者直送は対象外
+// ============================================================
+// お届け先：e飛伝のお届け先コードと同じ内容（2026-12-31 e飛伝の画面から登録）。tm=通常の時間指定
+var SLIP_DEST={
+  "天ぷらとワイン大塩　丸の内店":{code:"01",tel:"03-6206-3090",zip:"100-0005",a1:"東京都千代田区",a2:"丸の内１丁目",a3:"１０－８",nm:"天ぷらとワイン大塩　丸の内",tm:"01"},
+  "天ぷらとワイン大塩　日比谷店":{code:"02",tel:"03-6268-8347",zip:"100-0011",a1:"東京都千代田区",a2:"内幸町１丁目７－１",a3:"",nm:"天ぷらとワイン大塩　日比谷店",tm:"01"},
+  "天ぷらとワイン大塩　中野店":{code:"03",tel:"03-5942-7557",zip:"164-0001",a1:"東京都中野区",a2:"中野５丁目５９－１",a3:"３０２号室",nm:"天ぷらとワイン大塩　中野店",tm:"14"},
+  "天ぷらとワイン大塩　第三ビル店":{code:"04",tel:"06-6343-3545",zip:"530-0001",a1:"大阪府大阪市北区",a2:"梅田１丁目",a3:"１－３　第三ビル　Ｂ２Ｆ",nm:"天ぷらとワイン大塩　第三ビル店",tm:"01"},
+  "天ぷらとワイン大塩　天満市場店":{code:"05",tel:"06-6314-6750",zip:"530-0033",a1:"大阪府大阪市北区",a2:"池田町５５",a3:"",nm:"天ぷらとワイン大塩　天満市場店",tm:"01"},
+  "たこ焼きなにわ":{code:"06",tel:"050-5593-8752",zip:"100-0005",a1:"東京都千代田区",a2:"丸の内１丁目",a3:"１０－１２",nm:"たこ焼きなにわ",tm:"16"},
+  "天ぷらとワイン大塩　八重洲店":{code:"07",tel:"03-6910-8450",zip:"103-0028",a1:"東京都中央区",a2:"八重洲１丁目４－１６",a3:"八重仲ダイニングＢ１",nm:"天ぷらとワイン大塩　八重洲店",tm:"01"}
+};
+var SLIP_TM=[["","指定なし"],["01","午前中"],["12","12時～14時"],["14","14時～16時"],["16","16時～18時"],["18","18時～20時"],["19","19時～21時"]];
+var SLIP_COOL={c:["002","冷蔵"],f:["003","冷凍"],a:["001","指定なし"]};
+// 今回だけの着日・時間（出荷日→店→{dd:着日,tm:時間帯}）。年末年始 2026-12-31 出荷分（各店のLINE連絡より）
+var SLIP_OVERRIDE={"2026-12-31":{
+  "天ぷらとワイン大塩　日比谷店":{dd:"2027-01-02"},
+  "たこ焼きなにわ":{dd:"2027-01-04"},
+  "天ぷらとワイン大塩　第三ビル店":{dd:"2027-01-04"},
+  "天ぷらとワイン大塩　中野店":{dd:"2027-01-04",tm:"01"},
+  "天ぷらとワイン大塩　八重洲店":{dd:"2027-01-04",tm:"01"},
+  "天ぷらとワイン大塩　丸の内店":{dd:"2027-01-04",tm:"01"}
+}};
+function slipAddDays(ymd,n){var p=ymd.split("-");var d=new Date(Date.UTC(+p[0],+p[1]-1,+p[2]+n));return d.getUTCFullYear()+"-"+String(d.getUTCMonth()+1).padStart(2,"0")+"-"+String(d.getUTCDate()).padStart(2,"0");}
+// 1発注の箱を 冷蔵(c)・冷凍(f)・常温(a) の個数に分ける
+function slipCounts(o){
+  var r={c:0,f:0,a:0};
+  function add(g,isF){var ks=Object.keys(g||{});for(var i=0;i<ks.length;i++){var n=Number(g[ks[i]])||0;if(!n)continue;if(ks[i].indexOf("land")===0)r.a+=n;else if(ks[i].indexOf("cool")===0){if(isF)r.f+=n;else r.c+=n;}}}
+  if(o.sg){add(o.sg.c,false);add(o.sg.f,true);return r;}
+  // 内訳が残っていない出荷（この機能を入れる前の分）：冷凍品だけの発注なら冷凍、それ以外は冷蔵に入れておく（画面で直せる）
+  var hasF=false,hasC=false;var pids=Object.keys(o.it||{});
+  for(var i=0;i<pids.length;i++){var pp=null;for(var j=0;j<PD.length;j++){if(PD[j].id===pids[i]){pp=PD[j];break;}}if(pp&&pp.riceShip)continue;if(pp&&pp.temp==="frozen")hasF=true;else hasC=true;}
+  add(o.bx,hasF&&!hasC);return r;
+}
+function slipBuild(date){
+  var from=slipAddDays(date,-3);var rows={};var ov=SLIP_OVERRIDE[date]||{};
+  for(var i=0;i<OR.length;i++){var o=OR[i];if(o.st!=="shipped")continue;
+    var hit=o.sd?(o.sd===date):(o.d>=from&&o.d<=date);if(!hit)continue;
+    var c=slipCounts(o);if(!(c.c+c.f+c.a))continue;
+    var d=SLIP_DEST[o.s]||null;var v=ov[o.s]||{};
+    rows[o.id]={on:!!o.sd||o.d>=slipAddDays(date,-1),s:o.s,d:o.d,sd:o.sd,c:c.c,f:c.f,a:c.a,dd:v.dd||slipAddDays(date,1),tm:v.tm!==undefined?v.tm:(d?d.tm:""),exact:!!o.sg};
+  }
+  return rows;
+}
+function openSlipCsv(){var dt=today();A.sc={date:dt,rows:slipBuild(dt)};A.modal={type:"slipcsv"};re();}
+function slipSetDate(v){if(!v)return;A.sc={date:v,rows:slipBuild(v)};re();}
+function slipSet(id,f,v){var r=A.sc.rows[id];if(!r)return;if(f==="on")r.on=!!v;else if(f==="dd"||f==="tm")r[f]=v;else r[f]=Math.max(0,parseInt(v,10)||0);re();}
+function rSlipCsv(){
+  var sc=A.sc;var ids=Object.keys(sc.rows);
+  var h='<div class="ov" onclick="cm()"><div class="mb" onclick="event.stopPropagation()">';
+  h+='<div class="mh"></div>';
+  h+='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">';
+  h+='<div style="font-size:16px;font-weight:700;color:#1e40af">🧾 送り状CSV（e飛伝）</div>';
+  h+='<button onclick="cm()" style="background:none;border:none;font-size:22px;color:#6b7280;cursor:pointer">✕</button></div>';
+  h+='<div style="font-size:12px;color:#6b7280;margin-bottom:10px">出荷完了にした発注から、店ごと・温度帯ごとに送り状を1行ずつ作ります。個数・着日・時間はここで直せます。米・男爵（直送）は入りません。</div>';
+  h+='<div style="display:flex;align-items:center;gap:8px;margin-bottom:12px"><span style="font-size:13px;font-weight:600">出荷日</span><input type="date" value="'+sc.date+'" onchange="slipSetDate(this.value)" style="padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px"></div>';
+  if(!ids.length)h+='<div style="text-align:center;color:#6b7280;padding:24px;font-size:13px">この日に出荷完了にした発注（段ボールあり）はありません</div>';
+  var n=0;
+  for(var i=0;i<ids.length;i++){var id=ids[i],r=sc.rows[id];var d=SLIP_DEST[r.s];
+    h+='<div style="border:1px solid '+(r.on?"#93c5fd":"#e2e8f0")+';border-radius:8px;padding:10px 12px;margin-bottom:8px;background:'+(r.on?"#fff":"#f8fafc")+'">';
+    h+='<label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" '+(r.on?"checked":"")+' style="width:18px;height:18px" onchange="slipSet(\''+id+'\',\'on\',this.checked)">';
+    h+='<span style="font-weight:700;font-size:14px;flex:1">'+esc(r.s)+'</span><span style="font-size:11px;color:#6b7280">発注 '+esc(r.d)+'</span></label>';
+    if(!d)h+='<div style="font-size:12px;color:#b91c1c;margin-top:4px">⚠ お届け先が未登録の店です（CSVには店名だけ入ります）</div>';
+    if(!r.exact)h+='<div style="font-size:11px;color:#b45309;margin-top:4px">⚠ 冷蔵・冷凍の内訳が残っていない出荷です。個数を確認してください</div>';
+    if(r.on){
+      h+='<div style="display:flex;gap:8px;margin-top:8px">';
+      var tt=[["c","冷蔵"],["f","冷凍"],["a","常温"]];
+      for(var t=0;t<3;t++){h+='<label style="flex:1;font-size:11px;color:#6b7280">'+tt[t][1]+'（箱）<input type="number" min="0" inputmode="numeric" value="'+r[tt[t][0]]+'" onchange="slipSet(\''+id+'\',\''+tt[t][0]+'\',this.value)" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;font-size:15px;font-weight:700;text-align:center"></label>';if(r[tt[t][0]]>0)n++;}
+      h+='</div><div style="display:flex;gap:8px;margin-top:8px">';
+      h+='<label style="flex:1;font-size:11px;color:#6b7280">着日<input type="date" value="'+r.dd+'" onchange="slipSet(\''+id+'\',\'dd\',this.value)" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px"></label>';
+      h+='<label style="flex:1;font-size:11px;color:#6b7280">時間指定<select onchange="slipSet(\''+id+'\',\'tm\',this.value)" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px">';
+      for(var t=0;t<SLIP_TM.length;t++)h+='<option value="'+SLIP_TM[t][0]+'"'+(r.tm===SLIP_TM[t][0]?" selected":"")+'>'+SLIP_TM[t][1]+'</option>';
+      h+='</select></label></div>';
+    }
+    h+='</div>';
+  }
+  h+='<button '+(n?'':'disabled ')+'onclick="slipDownload()" style="width:100%;padding:13px;margin-top:6px;border:none;border-radius:8px;font-weight:700;font-size:15px;'+(n?'background:#1e40af;color:#fff':'opacity:0.35')+'">⬇ CSVをダウンロード（送り状 '+n+' 枚分）</button>';
+  h+='<div style="font-size:11px;color:#6b7280;margin-top:8px">e飛伝Ⅲ「送り状データ取込」で読み込みます（文字コード：Shift_JIS）。</div>';
+  return h+'</div></div>';
+}
+function slipCsvText(){
+  var sc=A.sc;var ids=Object.keys(sc.rows);var q=function(v){return '"'+String(v==null?"":v).replace(/"/g,'')+'"';};
+  var head=["お届け先コード","お届け先電話番号","お届け先郵便番号","お届け先住所１","お届け先住所２","お届け先住所３","お届け先名称１","出荷日","配達日","配達指定時間帯コード","配達指定時間帯","便種スピード","クール便指定コード","クール便指定","出荷個数","元着区分","品名１"];
+  var out=[head.map(q).join(",")];var tmName={};for(var i=0;i<SLIP_TM.length;i++)tmName[SLIP_TM[i][0]]=SLIP_TM[i][1];
+  var order=["c","f","a"];
+  for(var i=0;i<ids.length;i++){var r=sc.rows[ids[i]];if(!r.on)continue;var d=SLIP_DEST[r.s]||{code:"",tel:"",zip:"",a1:"",a2:"",a3:"",nm:r.s};
+    for(var t=0;t<3;t++){var k=order[t];var cnt=r[k];if(!(cnt>0))continue;
+      out.push([d.code,d.tel,d.zip,d.a1,d.a2,d.a3,d.nm,sc.date.replace(/-/g,"/"),r.dd.replace(/-/g,"/"),r.tm,tmName[r.tm]||"",'000',SLIP_COOL[k][0],SLIP_COOL[k][1],cnt,1,"食品"+(k==="a"?"":"（"+SLIP_COOL[k][1]+"）")].map(q).join(","));}
+  }
+  return out.join("\r\n")+"\r\n";
+}
+function slipSave(parts,type){var blob=new Blob(parts,{type:type});var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="okurijo_"+A.sc.date.replace(/-/g,"")+".csv";document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},1500);}
+function slipDownload(){
+  var txt=slipCsvText();
+  var go=function(){
+    if(window.Encoding){var arr=Encoding.convert(Encoding.stringToCode(txt),{to:"SJIS",from:"UNICODE"});slipSave([new Uint8Array(arr)],"text/csv");}
+    else{alert("Shift_JISへの変換部品を読み込めませんでした。UTF-8で保存します（e飛伝で文字化けする場合は、通信状態を確認してもう一度お試しください）。");slipSave(["\ufeff",txt],"text/csv;charset=utf-8");}
+  };
+  if(window.Encoding){go();return;}
+  var sEl=document.createElement("script");sEl.src="https://cdnjs.cloudflare.com/ajax/libs/encoding-japanese/2.0.0/encoding.min.js";sEl.onload=go;sEl.onerror=go;document.head.appendChild(sEl);
+}
+
 function rModal(){
   if(A.modal.type==="slip")return rSlip();
   if(A.modal.type==="eo")return rEO();
@@ -2209,6 +2319,7 @@ function rModal(){
   if(A.modal.type==="se")return rSE();
   if(A.modal.type==="addSt")return rAddSt();
   if(A.modal.type==="nyuko")return rNyuko();
+  if(A.modal.type==="slipcsv")return rSlipCsv();
   return "";
 }
 
