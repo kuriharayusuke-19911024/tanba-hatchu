@@ -2288,14 +2288,19 @@ function rSlipCsv(){
   h+='<div style="font-size:11px;color:#6b7280;margin-top:8px">e飛伝Ⅲ「送り状データ取込」で読み込みます（文字コード：Shift_JIS）。</div>';
   return h+'</div></div>';
 }
+// e飛伝Ⅲ 共通テンプレート「標準_飛脚宅配便_CSVヘッダ有」の並び（74項目）に合わせて出力する
+var SLIP_HEAD=["お届け先コード取得区分","お届け先コード","お届け先電話番号","お届け先郵便番号","お届け先住所１","お届け先住所２","お届け先住所３","お届け先名称１","お届け先名称２","お客様管理番号","お客様コード","部署ご担当者コード取得区分","部署ご担当者コード","部署ご担当者名称","荷送人電話番号","ご依頼主コード取得区分","ご依頼主コード","ご依頼主電話番号","ご依頼主郵便番号","ご依頼主住所１","ご依頼主住所２","ご依頼主名称１","ご依頼主名称２","荷姿","品名１","品名２","品名３","品名４","品名５","荷札荷姿","荷札品名１","荷札品名２","荷札品名３","荷札品名４","荷札品名５","荷札品名６","荷札品名７","荷札品名８","荷札品名９","荷札品名１０","荷札品名１１","出荷個数","スピード指定","クール便指定","配達日","配達指定時間帯","配達指定時間（時分）","代引金額","消費税","決済種別","保険金額","指定シール１","指定シール２","指定シール３","営業所受取","SRC区分","営業所受取営業所コード","元着区分","メールアドレス","ご不在時連絡先","出荷日","お問い合せ送り状No.","出荷場印字区分","集約解除指定","編集０１","編集０２","編集０３","編集０４","編集０５","編集０６","編集０７","編集０８","編集０９","編集１０"];
 function slipCsvText(){
   var sc=A.sc;var ids=Object.keys(sc.rows);var q=function(v){return '"'+String(v==null?"":v).replace(/"/g,'')+'"';};
-  var head=["お届け先コード","お届け先電話番号","お届け先郵便番号","お届け先住所１","お届け先住所２","お届け先住所３","お届け先名称１","出荷日","配達日","配達指定時間帯コード","配達指定時間帯","便種スピード","クール便指定コード","クール便指定","出荷個数","元着区分","品名１"];
-  var out=[head.map(q).join(",")];var tmName={};for(var i=0;i<SLIP_TM.length;i++)tmName[SLIP_TM[i][0]]=SLIP_TM[i][1];
-  var order=["c","f","a"];
+  var out=[SLIP_HEAD.map(q).join(",")];var order=["c","f","a"];var ix={};for(var i=0;i<SLIP_HEAD.length;i++)ix[SLIP_HEAD[i]]=i;
   for(var i=0;i<ids.length;i++){var r=sc.rows[ids[i]];if(!r.on)continue;var d=SLIP_DEST[r.s]||{code:"",tel:"",zip:"",a1:"",a2:"",a3:"",nm:r.s};
     for(var t=0;t<3;t++){var k=order[t];var cnt=r[k];if(!(cnt>0))continue;
-      out.push([d.code,d.tel,d.zip,d.a1,d.a2,d.a3,d.nm,sc.date.replace(/-/g,"/"),r.dd.replace(/-/g,"/"),r.tm,tmName[r.tm]||"",'000',SLIP_COOL[k][0],SLIP_COOL[k][1],cnt,1,"食品"+(k==="a"?"":"（"+SLIP_COOL[k][1]+"）")].map(q).join(","));}
+      var row=[];for(var c=0;c<SLIP_HEAD.length;c++)row.push("");
+      row[ix["お届け先電話番号"]]=d.tel;row[ix["お届け先郵便番号"]]=d.zip;row[ix["お届け先住所１"]]=d.a1;row[ix["お届け先住所２"]]=d.a2;row[ix["お届け先住所３"]]=d.a3;row[ix["お届け先名称１"]]=d.nm;
+      row[ix["品名１"]]="食品"+(k==="a"?"":"（"+SLIP_COOL[k][1]+"）");
+      row[ix["出荷個数"]]=cnt;row[ix["スピード指定"]]="000";row[ix["クール便指定"]]=SLIP_COOL[k][0];
+      row[ix["配達日"]]=r.dd.replace(/-/g,"");row[ix["配達指定時間帯"]]=r.tm;row[ix["元着区分"]]="1";row[ix["出荷日"]]=sc.date.replace(/-/g,"");
+      out.push(row.map(q).join(","));}
   }
   return out.join("\r\n")+"\r\n";
 }
