@@ -350,9 +350,10 @@ var TEMP_COLOR={chilled:"#0ea5e9",frozen:"#6366f1",ambient:"#f59e0b",season:"#10
 var STOCK_MAP={
   rice:     [{sid:"s_rice",     qty:1}],
   // ポテトサラダ 1発注=3kg（分量表より。ベーコンは廃止。ジャガイモは生で3kg使用：2026-12-16 栗原指示）
-  potato:   [{sid:"s_potato",qty:3},{sid:"s_cheese_g",qty:60},{sid:"s_egg",qty:3},{sid:"s_mayo",qty:300},
-             {sid:"s_crazysalt",qty:9},{sid:"s_salt",qty:12},{sid:"s_bpepper",qty:2},{sid:"s_ajinomoto",qty:15},
-             {sid:"s_sugar",qty:27},{sid:"s_vinegar",qty:27},{sid:"s_vacpack",qty:1}],
+  // 2026-12-31 分量表を改定（全材料を約1割増。ジャガイモの在庫引き落としは3kgのまま）
+  potato:   [{sid:"s_potato",qty:3},{sid:"s_cheese_g",qty:66},{sid:"s_egg",qty:3.3},{sid:"s_mayo",qty:330},
+             {sid:"s_crazysalt",qty:10},{sid:"s_salt",qty:13},{sid:"s_bpepper",qty:2.2},{sid:"s_ajinomoto",qty:16.5},
+             {sid:"s_sugar",qty:30},{sid:"s_vinegar",qty:30},{sid:"s_vacpack",qty:1}],
   // 長いもわさび漬け 1発注=1500g：長いも1.8kg・浅漬けの素500ml(1.8L本の0.28本)・粉わさび45g
   yam:      [{sid:"s_yam",qty:1.8},{sid:"s_asazuke",qty:500},{sid:"s_wasabi",qty:0.045},{sid:"s_vacpack",qty:1}],
   mushroom: [{sid:"s_mushroom", qty:20}],     // 1発注=20個
@@ -1089,6 +1090,50 @@ function markShippedDo(oid){
 }
 
 // ============================================================
+// 仕込み量（ポテトサラダ・長いも）
+// ポテサラ：2026-12-31改定。ベーコン廃止で仕上がりが足りなかったため全材料を約1割増（1注文=仕上がり3kg）
+// 鍋数は従来の分量表どおり（1鍋のジャガイモは8kgまで）
+// ============================================================
+var PREP_POTATO={potato:2.65,cheese:66,egg:3.3,mayo:330,csalt:10,salt:13,pepper:2.2,aji:16.5,sugar:30,vinegar:30,water:43};
+var PREP_YAM={yam:1.8,asazuke:500,wasabi:45,done:1.5};
+function prepPots(n){return n<=0?0:(n<=2?1:(n<=6?2:Math.ceil(n/3)));}
+function prepR1(v){return Math.round(v*10+1e-6)/10;}
+function prepPotato(n){var k=prepPots(n),R=PREP_POTATO;function per(v){return Math.max(1,Math.round(v*n/k+1e-6));}
+  var o={n:n,pots:k,done:n*3,potTotal:prepR1(R.potato*n),potPer:prepR1(R.potato*n/k),cheese:per(R.cheese),egg:Math.round(R.egg*n+1e-6),mayo:per(R.mayo),
+    csalt:per(R.csalt),salt:per(R.salt),pepper:per(R.pepper),aji:per(R.aji),sugar:Math.round(R.sugar*n),vinegar:Math.round(R.vinegar*n),water:Math.round(R.water*n)};
+  o.mix=o.csalt+o.salt+o.pepper+o.aji;return o;}
+function prepYam(n){var R=PREP_YAM;return {n:n,done:prepR1(R.done*n),yam:prepR1(R.yam*n),asazuke:Math.round(R.asazuke*n),wasabi:Math.round(R.wasabi*n)};}
+function prepPotatoShort(n){var p=prepPotato(n);return "ジャガイモ "+p.potTotal+"kg・"+p.pots+"鍋"+(p.pots>1?"（1鍋 "+p.potPer+"kg）":"");}
+function prepYamShort(n){var y=prepYam(n);return "長いも "+y.yam+"kg・浅漬けの素 "+y.asazuke+"ml・粉わさび "+y.wasabi+"g";}
+function prepHtml(nP,nY){
+  if(!(nP>0)&&!(nY>0))return "";
+  var td='padding:6px 8px;border:1px solid #e2e8f0;font-size:13px';var th='padding:6px 8px;border:1px solid #e2e8f0;font-size:12px;background:#f1f5f9;text-align:left;font-weight:600';
+  var h='<div style="margin-bottom:16px"><div style="font-size:13px;font-weight:700;background:#166534;color:#fff;padding:6px 12px;border-radius:6px;margin-bottom:8px">仕込み量（今日の注文数から自動計算）</div>';
+  if(nP>0){var p=prepPotato(nP);var x=p.pots>1?" × "+p.pots+"鍋":"";
+    h+='<div style="border:2px solid #16a34a;border-radius:8px;padding:10px;margin-bottom:10px">';
+    h+='<div style="font-size:14px;font-weight:700;color:#166534;margin-bottom:6px">ポテトサラダ　注文 '+nP+'（仕上がり '+p.done+'kg）</div>';
+    h+='<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:8px">';
+    h+='<div style="border:2px solid #16a34a;border-radius:8px;padding:8px 16px;text-align:center;background:#f0fdf4"><div style="font-size:11px;color:#166534">ジャガイモ（皮をむく前）</div><div style="font-size:24px;font-weight:700;color:#166534">'+p.potTotal+'<span style="font-size:13px">kg</span></div></div>';
+    h+='<div style="border:2px solid #16a34a;border-radius:8px;padding:8px 16px;text-align:center;background:#f0fdf4"><div style="font-size:11px;color:#166534">鍋の数</div><div style="font-size:24px;font-weight:700;color:#166534">'+p.pots+'<span style="font-size:13px">鍋</span></div></div>';
+    h+='<div style="border:2px solid #16a34a;border-radius:8px;padding:8px 16px;text-align:center;background:#f0fdf4"><div style="font-size:11px;color:#166534">1鍋あたり</div><div style="font-size:24px;font-weight:700;color:#166534">'+p.potPer+'<span style="font-size:13px">kg</span></div></div></div>';
+    h+='<table style="border-collapse:collapse;width:100%"><tbody>';
+    h+='<tr><td style="'+th+'">チーズ</td><td style="'+td+'">'+p.cheese+'g'+x+'</td><td style="'+th+'">マヨネーズ</td><td style="'+td+'">'+p.mayo+'g'+x+'</td></tr>';
+    h+='<tr><td style="'+th+'">卵</td><td style="'+td+'">全部で '+p.egg+'個</td><td style="'+th+'">クレイジーソルト</td><td style="'+td+'">'+p.csalt+'g'+x+'</td></tr>';
+    h+='<tr><td style="'+th+'">塩</td><td style="'+td+'">'+p.salt+'g'+x+'</td><td style="'+th+'">ブラックペッパー</td><td style="'+td+'">'+p.pepper+'g'+x+'</td></tr>';
+    h+='<tr><td style="'+th+'">味の素</td><td style="'+td+'">'+p.aji+'g'+x+'</td><td style="'+th+'">調味料合計（1鍋）</td><td style="'+td+'">'+p.mix+'g</td></tr>';
+    h+='<tr><td style="'+th+'">砂糖（全部で）</td><td style="'+td+'">'+p.sugar+'g</td><td style="'+th+'">酢（全部で）</td><td style="'+td+'">'+p.vinegar+'g</td></tr>';
+    h+='<tr><td style="'+th+'">水（全部で）</td><td style="'+td+'">'+p.water+'g</td><td style="'+th+'"></td><td style="'+td+'"></td></tr>';
+    h+='</tbody></table></div>';}
+  if(nY>0){var y=prepYam(nY);
+    h+='<div style="border:2px solid #16a34a;border-radius:8px;padding:10px">';
+    h+='<div style="font-size:14px;font-weight:700;color:#166534;margin-bottom:6px">長いもわさび漬け　注文 '+nY+'（仕上がり 固形 '+y.done+'kg）</div>';
+    h+='<table style="border-collapse:collapse;width:100%"><tbody>';
+    h+='<tr><td style="'+th+'">長いも</td><td style="'+td+';font-size:16px;font-weight:700;color:#166534">'+y.yam+'kg</td><td style="'+th+'">浅漬けの素</td><td style="'+td+'">'+y.asazuke+'ml</td><td style="'+th+'">粉わさび</td><td style="'+td+'">'+y.wasabi+'g</td></tr>';
+    h+='</tbody></table></div>';}
+  return h+'</div>';
+}
+
+// ============================================================
 // 作業指示書
 // ============================================================
 function rWorkOrder(){
@@ -1196,6 +1241,10 @@ function rWorkOrder(){
   h+='<td style="border:1px solid #e2e8f0;background:#fef3c7"></td>';
   h+='</tr>';
   h+='</tbody></table></div></div>';
+
+  // 仕込み量（ポテトサラダ・長いも）
+  var nPot=0,nYam=0;for(var i=0;i<pending.length;i++){nPot+=pending[i].it.potato||0;nYam+=pending[i].it.yam||0;}
+  h+=prepHtml(nPot,nYam);
 
   // ② 段ボール合計
   var hasBx=false;for(var k in bTotal){if(bTotal[k]>0){hasBx=true;break;}}
@@ -2004,8 +2053,8 @@ function buildPlan(d){
     var potato=sum("potato");var yam=sum("yam");
     var cooks=[];if(has("栗原美智代"))cooks.push("栗原美智代");if(has("木村みき"))cooks.push("木村みき");
     if(!cooks.length&&people.length)cooks.push(people[0]);
-    if(potato>0){for(var i=0;i<cooks.length;i++)push(cooks[i],"ポテトサラダ仕込み "+potato+"パック（3kg×"+potato+"）"+(cooks.length>1?"〔"+cooks.join("・")+"で分担〕":""),"cook");}
-    if(yam>0){for(var i=0;i<cooks.length;i++)push(cooks[i],"長いも仕込み "+yam+"パック"+(cooks.length>1?"〔"+cooks.join("・")+"で分担〕":""),"cook");}
+    if(potato>0){for(var i=0;i<cooks.length;i++)push(cooks[i],"ポテトサラダ仕込み "+potato+"パック（3kg×"+potato+"）【"+prepPotatoShort(potato)+"】"+(cooks.length>1?"〔"+cooks.join("・")+"で分担〕":""),"cook");}
+    if(yam>0){for(var i=0;i<cooks.length;i++)push(cooks[i],"長いも仕込み "+yam+"パック【"+prepYamShort(yam)+"】"+(cooks.length>1?"〔"+cooks.join("・")+"で分担〕":""),"cook");}
     if(potato===0&&yam===0)notes.push("未出荷の発注にポテトサラダ・長いもはありません");
   }
   // --- 加工作業（在庫が少ない順。大根おろし→エビを優先）
