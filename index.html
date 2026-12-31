@@ -2299,6 +2299,8 @@ function slipCsvText(){
       row[ix["お届け先電話番号"]]=d.tel;row[ix["お届け先郵便番号"]]=d.zip;row[ix["お届け先住所１"]]=d.a1;row[ix["お届け先住所２"]]=d.a2;row[ix["お届け先住所３"]]=d.a3;row[ix["お届け先名称１"]]=d.nm;
       row[ix["品名１"]]="食品"+(k==="a"?"":"（"+SLIP_COOL[k][1]+"）");
       row[ix["出荷個数"]]=cnt;row[ix["スピード指定"]]="000";row[ix["クール便指定"]]=SLIP_COOL[k][0];
+      // 指定シール（色付きのクールのマーク）：001=クール冷蔵・002=クール冷凍
+      if(k==="c")row[ix["指定シール１"]]="001";else if(k==="f")row[ix["指定シール１"]]="002";
       row[ix["配達日"]]=r.dd.replace(/-/g,"");row[ix["配達指定時間帯"]]=r.tm;row[ix["元着区分"]]="1";row[ix["出荷日"]]=sc.date.replace(/-/g,"");
       out.push(row.map(q).join(","));}
   }
