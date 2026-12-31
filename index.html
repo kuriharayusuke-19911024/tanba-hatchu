@@ -236,6 +236,7 @@ function loadOrders(callback){
           tanto:(row.boxes&&row.boxes._tanto)||"",
           sg:(row.boxes&&row.boxes._g)||null,
           sd:(row.boxes&&row.boxes._sd)||"",
+          tn:(row.boxes&&row.boxes._tn)||null,
           st:row.status,
           sl:row.photos||[],
           stockLog:row.stock_log||[]
@@ -247,7 +248,7 @@ function loadOrders(callback){
 }
 
 // 発注をSupabaseに保存
-function boxesForSave(o){var b={};var bx=o.bx||{};var ks=Object.keys(bx);for(var i=0;i<ks.length;i++)b[ks[i]]=bx[ks[i]];if(o.tanto)b._tanto=o.tanto;if(o.sg)b._g=o.sg;if(o.sd)b._sd=o.sd;return b;}
+function boxesForSave(o){var b={};var bx=o.bx||{};var ks=Object.keys(bx);for(var i=0;i<ks.length;i++)b[ks[i]]=bx[ks[i]];if(o.tanto)b._tanto=o.tanto;if(o.sg)b._g=o.sg;if(o.sd)b._sd=o.sd;if(o.tn)b._tn=o.tn;return b;}
 function saveOrder(o,callback){
   var row={
     id:o.id,
@@ -886,6 +887,11 @@ function rHist(){
     if(hasBx){
       h+='<div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:7px">';
       for(var j=0;j<BX.length;j++){if(!(o.bx[BX[j].id]>0))continue;h+='<span style="background:#fef3c7;border:1px solid #f59e0b;border-radius:20px;padding:3px 9px;font-size:11px;color:#92400e">📦 '+BX[j].n+'×'+o.bx[BX[j].id]+'　¥'+fmt(bp(BX[j].id,o.s)*o.bx[BX[j].id])+'</span>';}
+      h+='</div>';
+    }
+    if(o.tn&&o.tn.length){
+      h+='<div style="background:#f8fafc;border-radius:8px;padding:8px 11px;margin-bottom:8px"><div style="font-size:12px;font-weight:600;margin-bottom:4px">🧾 送り状番号（佐川）</div>';
+      for(var j=0;j<o.tn.length;j++)h+='<div style="font-size:13px;margin-bottom:2px"><a href="https://k2k.sagawa-exp.co.jp/p/web/okurijosearch.do?okurijoNo='+esc(o.tn[j].no)+'" target="_blank" rel="noopener" style="color:#1e40af;font-weight:600">'+esc(o.tn[j].no)+'</a>　'+esc(o.tn[j].t)+'　'+esc(o.tn[j].n)+'個</div>';
       h+='</div>';
     }
     if(o.sl&&o.sl.length){
@@ -2285,7 +2291,9 @@ function rSlipCsv(){
     h+='</div>';
   }
   h+='<button '+(n?'':'disabled ')+'onclick="slipDownload()" style="width:100%;padding:13px;margin-top:6px;border:none;border-radius:8px;font-weight:700;font-size:15px;'+(n?'background:#1e40af;color:#fff':'opacity:0.35')+'">⬇ CSVをダウンロード（送り状 '+n+' 枚分）</button>';
-  h+='<div style="font-size:11px;color:#6b7280;margin-top:8px">e飛伝Ⅲ「送り状データ取込」で読み込みます（文字コード：Shift_JIS）。</div>';
+  h+='<div style="font-size:11px;color:#6b7280;margin-top:8px">e飛伝Ⅲ「送り状データ取込」→ 共通テンプレート「標準_飛脚宅配便_CSVヘッダ有」で読み込みます。</div>';
+  h+='<label style="display:block;margin-top:14px;padding:11px;text-align:center;background:#f0fdf4;border:1px solid #86efac;color:#166534;border-radius:8px;font-weight:700;cursor:pointer">📥 印刷後：e飛伝のCSVを読み込む（送り状番号を登録）<input type="file" accept=".csv,text/csv" style="display:none" onchange="slipImportFile(this)"></label>';
+  h+='<div style="font-size:11px;color:#6b7280;margin-top:6px">e飛伝で印刷したあと、データ出力したCSVを選ぶと、店ごとの送り状番号が出荷記録に入ります（伝票写真の代わり）。</div>';
   return h+'</div></div>';
 }
 // e飛伝Ⅲ 共通テンプレート「標準_飛脚宅配便_CSVヘッダ有」の並び（74項目）に合わせて出力する
@@ -2305,6 +2313,37 @@ function slipCsvText(){
       out.push(row.map(q).join(","));}
   }
   return out.join("\r\n")+"\r\n";
+}
+// ---- e飛伝の発行済みデータ（CSV）を読み込んで、送り状番号を出荷記録に入れる（伝票写真の代わり）----
+function slipParseCsv(txt){var rows=[],row=[],cur="",q=false;for(var i=0;i<txt.length;i++){var ch=txt.charAt(i);
+  if(q){if(ch==='"'){if(txt.charAt(i+1)==='"'){cur+='"';i++;}else q=false;}else cur+=ch;}
+  else if(ch==='"')q=true;else if(ch===","){row.push(cur);cur="";}else if(ch==="\n"){row.push(cur);rows.push(row);row=[];cur="";}else if(ch!=="\r")cur+=ch;}
+  if(cur!==""||row.length){row.push(cur);rows.push(row);}return rows;}
+function slipNorm(v){return String(v||"").replace(/[\s　]/g,"");}
+function slipImportText(txt){
+  var rows=slipParseCsv(txt);var hi=-1;for(var i=0;i<rows.length&&i<5;i++){if(rows[i].indexOf("お問い合せ送り状No.")>=0){hi=i;break;}}
+  if(hi<0)return {err:"e飛伝のCSVではないようです（「お問い合せ送り状No.」の列が見つかりません）"};
+  var H=rows[hi];var c=function(n){return H.indexOf(n);};var iNo=c("お問い合せ送り状No."),iD=c("出荷日"),iNm=c("お届け先名称１"),iCl=c("クール便指定"),iN=c("出荷個数"),iDelD=c("削除日"),iDel=c("削除区分");
+  var nm2s={};var ss=Object.keys(SLIP_DEST);for(var i=0;i<ss.length;i++)nm2s[slipNorm(SLIP_DEST[ss[i]].nm)]=ss[i];
+  var byOrder={},miss=[],cnt=0;
+  for(var r=hi+1;r<rows.length;r++){var R=rows[r];if(R.length<H.length-5)continue;var no=String(R[iNo]||"").replace(/[^0-9]/g,"");if(!no)continue;
+    if(iDelD>=0&&String(R[iDelD]||"").replace(/[^0-9]/g,"")!=="")continue;if(iDel>=0&&String(R[iDel]||"").trim()==="1")continue;
+    var d=String(R[iD]||"").replace(/[^0-9]/g,"");var ymd=d.length===8?d.slice(0,4)+"-"+d.slice(4,6)+"-"+d.slice(6,8):"";
+    var st=nm2s[slipNorm(R[iNm])];var o=null;
+    if(st){for(var k=0;k<OR.length;k++){if(OR[k].s===st&&OR[k].st==="shipped"&&OR[k].sd===ymd){o=OR[k];break;}}}
+    if(!o){miss.push((R[iNm]||"?")+"（"+no+"）");continue;}
+    var cl=String(R[iCl]||"");var t=cl.indexOf("003")>=0||cl.indexOf("冷凍")>=0?"冷凍":(cl.indexOf("002")>=0||cl.indexOf("冷蔵")>=0?"冷蔵":"常温");
+    if(!byOrder[o.id])byOrder[o.id]={o:o,l:[]};byOrder[o.id].l.push({no:no,t:t,n:parseInt(R[iN],10)||1});cnt++;}
+  return {byOrder:byOrder,miss:miss,cnt:cnt};
+}
+function slipImportFile(inp){
+  var f=inp.files&&inp.files[0];if(!f)return;var rd=new FileReader();
+  rd.onload=function(){var txt;try{txt=new TextDecoder("shift_jis").decode(rd.result);}catch(e){txt=new TextDecoder("utf-8").decode(rd.result);}
+    var res=slipImportText(txt);if(res.err){alert(res.err);return;}
+    var ids=Object.keys(res.byOrder);if(!ids.length){alert("登録できる送り状がありませんでした。"+(res.miss.length?"\n出荷記録と合わなかった分："+res.miss.join("、"):""));return;}
+    var msg=[];for(var i=0;i<ids.length;i++){var b=res.byOrder[ids[i]];b.o.tn=b.l;updateOrder(b.o,null);msg.push(b.o.s+"："+b.l.length+"件");}
+    alert("送り状番号を登録しました（"+res.cnt+"件）\n"+msg.join("\n")+(res.miss.length?"\n\n⚠ 出荷記録と合わなかった分："+res.miss.join("、"):""));re();};
+  rd.readAsArrayBuffer(f);inp.value="";
 }
 function slipSave(parts,type){var blob=new Blob(parts,{type:type});var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="okurijo_"+A.sc.date.replace(/-/g,"")+".csv";document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},1500);}
 function slipDownload(){
