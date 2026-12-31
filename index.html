@@ -2334,15 +2334,17 @@ function slipImportText(txt){
     if(!o){miss.push((R[iNm]||"?")+"（"+no+"）");continue;}
     var cl=String(R[iCl]||"");var t=cl.indexOf("003")>=0||cl.indexOf("冷凍")>=0?"冷凍":(cl.indexOf("002")>=0||cl.indexOf("冷蔵")>=0?"冷蔵":"常温");
     if(!byOrder[o.id])byOrder[o.id]={o:o,l:[]};byOrder[o.id].l.push({no:no,t:t,n:parseInt(R[iN],10)||1});cnt++;}
-  return {byOrder:byOrder,miss:miss,cnt:cnt};
+  /* 同じ店・同じ温度帯が2件以上＝刷り直し。番号が新しい方だけ残す */
+  var old=[];Object.keys(byOrder).forEach(function(id){var keep={};byOrder[id].l.forEach(function(x){if(!keep[x.t]||x.no>keep[x.t].no){if(keep[x.t])old.push(keep[x.t].no);keep[x.t]=x;}else old.push(x.no);});byOrder[id].l=Object.keys(keep).map(function(t){return keep[t];});});
+  return {byOrder:byOrder,miss:miss,cnt:cnt-old.length,old:old};
 }
 function slipImportFile(inp){
   var f=inp.files&&inp.files[0];if(!f)return;var rd=new FileReader();
-  rd.onload=function(){var txt;try{txt=new TextDecoder("shift_jis").decode(rd.result);}catch(e){txt=new TextDecoder("utf-8").decode(rd.result);}
+  rd.onload=function(){var txt;try{txt=new TextDecoder("utf-8",{fatal:true}).decode(rd.result);}catch(e){txt=new TextDecoder("shift_jis").decode(rd.result);}
     var res=slipImportText(txt);if(res.err){alert(res.err);return;}
     var ids=Object.keys(res.byOrder);if(!ids.length){alert("登録できる送り状がありませんでした。"+(res.miss.length?"\n出荷記録と合わなかった分："+res.miss.join("、"):""));return;}
     var msg=[];for(var i=0;i<ids.length;i++){var b=res.byOrder[ids[i]];b.o.tn=b.l;updateOrder(b.o,null);msg.push(b.o.s+"："+b.l.length+"件");}
-    alert("送り状番号を登録しました（"+res.cnt+"件）\n"+msg.join("\n")+(res.miss.length?"\n\n⚠ 出荷記録と合わなかった分："+res.miss.join("、"):""));re();};
+    alert("送り状番号を登録しました（"+res.cnt+"件）\n"+msg.join("\n")+(res.old&&res.old.length?"\n\n刷り直し前の古い番号 "+res.old.length+"件は登録していません。e飛伝で削除してください：\n"+res.old.join("、"):"")+(res.miss.length?"\n\n⚠ 出荷記録と合わなかった分："+res.miss.join("、"):""));re();};
   rd.readAsArrayBuffer(f);inp.value="";
 }
 function slipSave(parts,type){var blob=new Blob(parts,{type:type});var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="okurijo_"+A.sc.date.replace(/-/g,"")+".csv";document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},1500);}
