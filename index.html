@@ -2321,7 +2321,7 @@ function slipParseCsv(txt){var rows=[],row=[],cur="",q=false;for(var i=0;i<txt.l
   if(cur!==""||row.length){row.push(cur);rows.push(row);}return rows;}
 function slipNorm(v){return String(v||"").replace(/[\s　]/g,"");}
 function slipImportText(txt){
-  var rows=slipParseCsv(txt);var hi=-1;for(var i=0;i<rows.length&&i<5;i++){if(rows[i].indexOf("お問い合せ送り状No.")>=0){hi=i;break;}}
+  var rows=slipParseCsv(String(txt||"").replace(/^\uFEFF/,""));var hi=-1;for(var i=0;i<rows.length&&i<5;i++){if(rows[i].indexOf("お問い合せ送り状No.")>=0){hi=i;break;}}
   if(hi<0)return {err:"e飛伝のCSVではないようです（「お問い合せ送り状No.」の列が見つかりません）"};
   var H=rows[hi];var c=function(n){return H.indexOf(n);};var iNo=c("お問い合せ送り状No."),iD=c("出荷日"),iNm=c("お届け先名称１"),iCl=c("クール便指定"),iN=c("出荷個数"),iDelD=c("削除日"),iDel=c("削除区分");
   var nm2s={};var ss=Object.keys(SLIP_DEST);for(var i=0;i<ss.length;i++)nm2s[slipNorm(SLIP_DEST[ss[i]].nm)]=ss[i];
